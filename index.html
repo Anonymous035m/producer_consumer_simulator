@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Producer-Consumer Problem Simulator</title>
+<meta name="claude:search" content="Interactive Producer-Consumer (bounded buffer) semaphore simulator for an Operating Systems college project. Dark teal header and system log panel, producer and consumer cards, animated buffer slots, EMPTY FULL MUTEX dashboard. Looks like an OS simulation desktop app in the browser; tabs explain the algorithm and how to run the project.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--head:#0e4f5c;--logbg:#0b3a45;--bg:#f1f3f5;--card:#fff;--tile:#f0f6f7;--border:#d5dce1;--text:#1f2d33;--muted:#6b7a83;--teal:#127a8a;--blue:#2f6db5;--green:#2e9e5b;--orange:#f28c28;--slate:#8fa3aa;--font:"Inter","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11191b;--card:#1a2528;--tile:#223034;--border:#2f3f43;--text:#e4ece9;--muted:#9bada8;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#11191b;--card:#1a2528;--tile:#223034;--border:#2f3f43;--text:#e4ece9;--muted:#9bada8;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--font)}
+header{background:var(--head);color:#fff;display:flex;flex-wrap:wrap;gap:10px 16px;justify-content:space-between;align-items:center;padding:12px max(18px,env(safe-area-inset-right,0px)) 12px max(18px,env(safe-area-inset-left,0px))}
+header h1{margin:0;font-size:1.35rem;font-weight:700}header p{margin:2px 0 0;font-size:.8rem;color:#9fd3db}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+.hb{background:#176476;color:#fff;border:0;border-radius:10px;padding:8px 14px;font:600 13px var(--font);cursor:pointer}.hb[aria-pressed="true"]{background:#1f8195}.hb.or{background:var(--orange)}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 320px;align-items:stretch}
+main{padding:14px max(14px,env(safe-area-inset-left,0px)) 24px;min-width:0}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px 14px;min-width:0}
+.card h2{margin:0 0 6px;font-size:1rem;font-weight:700}
+.top,.low{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,5fr) minmax(0,2fr);gap:12px;margin-bottom:12px}
+.col{display:grid;grid-auto-rows:1fr;gap:12px}
+.dash{grid-column:1/3}
+.pc{cursor:pointer;display:flex;flex-direction:column;gap:6px}.pc.sel{border:2px solid var(--teal)}
+.pc .t{display:flex;justify-content:space-between;align-items:center}.pc b{font-size:1rem}
+.badge{font-size:.68rem;font-weight:700;color:#fff;background:var(--slate);padding:2px 10px;border-radius:3px}.badge.RUNNING{background:var(--green)}.badge.BLOCKED{background:var(--orange)}
+.pc button.act{background:var(--teal);color:#fff;border:0;border-radius:10px;padding:9px;font:700 12px var(--font);cursor:pointer}.pc.C button.act{background:var(--blue)}
+button:disabled{background:#c9d2d8!important;color:#f5f7f8!important;cursor:not-allowed}
+.muted{color:var(--muted)}.sm{font-size:.78rem}
+.bcard{min-height:330px;display:flex;flex-direction:column}
+.slots{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;padding:30px 0}
+.sc{text-align:center;width:clamp(34px,8vw,66px)}
+.sc .mk{height:18px;font-size:.72rem;font-weight:700}.mk.o{color:#d97a1c}.mk.i{color:var(--teal)}
+.slot{aspect-ratio:1;border:1px solid var(--border);border-radius:10px;background:var(--tile);display:flex;align-items:center;justify-content:center;font-size:1.15rem;font-weight:700;color:#fff;transition:background .25s}
+.slot.f{background:var(--green);border:2px solid #237a46}.slot.f.new{animation:pop .3s ease-out}
+@keyframes pop{from{transform:translateY(-14px);opacity:.4}to{transform:none;opacity:1}}
+.status{text-align:center;font-weight:700;font-size:.85rem;color:#237a46}.status.w{color:#d97a1c}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{background:var(--tile);border:1px solid var(--border);border-radius:12px;text-align:center;padding:8px 4px}
+.tile small{font-weight:700;color:var(--muted);font-size:.72rem}.tile b{display:block;font-size:2.3rem;line-height:1.2;color:var(--teal)}.tile b.z{color:var(--orange)}.tile b.g{color:var(--green)}
+.pr{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:.8rem}.pr span:nth-child(odd){color:var(--muted)}.pr span:nth-child(even){font-weight:700}
+.ctl .r{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:8px}
+.ctl label{font-weight:600}.ctl select{font:inherit;padding:3px 6px;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--text)}
+.ctl .b{background:var(--green);color:#fff;border:0;border-radius:10px;padding:8px 16px;font:700 12px var(--font);cursor:pointer}.ctl .b.p{background:var(--orange)}.ctl .b.s{background:var(--teal)}
+aside{background:var(--logbg);color:#fff;padding:14px;display:flex;flex-direction:column;gap:8px;min-height:320px}
+aside h2{margin:0;font-size:1.05rem}
+#log{flex:1;min-height:240px;max-height:calc(100vh - 150px);overflow:auto;background:#08303a;padding:8px;font:11.5px/1.5 ui-monospace,Consolas,monospace;color:#d6eef0;word-break:break-word}
+#log i{font-style:normal;color:#5e8f99}.prod{color:#7ee0a3}.cons{color:#8ccbff}.warn{color:#ffb347}.sem{color:#ede88f}.mutex{color:#d2b4ff}.sys{color:#8fc9d3}
+aside .hb{align-self:flex-end}
+section.pg .card{margin-bottom:12px}pre{background:var(--tile);border:1px solid var(--border);border-radius:8px;padding:10px;overflow-x:auto;font:13px/1.5 ui-monospace,Consolas,monospace}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:7px 8px;border-bottom:1px solid var(--border)}
+@media (max-width:860px){.app{grid-template-columns:minmax(0,1fr)}.top,.low{grid-template-columns:minmax(0,1fr)}.dash{grid-column:auto}#log{max-height:300px}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Producer-Consumer Problem Simulator</h1><p>Process Synchronization Using Semaphores</p></div>
+  <nav><button class="hb" data-t="sim" aria-pressed="true">Simulator</button><button class="hb" data-t="how" aria-pressed="false">How It Works</button><button class="hb or" id="reset">&#8635; Reset</button></nav>
+</header>
+<div class="app">
+<main>
+ <section id="sim">
+  <div class="top"><div class="col" id="pcol"></div>
+   <div class="card bcard"><h2>Shared Buffer (Bounded)</h2><div class="muted sm">Circular FIFO queue: insert at IN, remove at OUT</div><div class="slots" id="slots"></div><div class="status" id="status"></div></div>
+   <div class="col" id="ccol"></div></div>
+  <div class="low"><div class="card dash"><h2>Semaphore Dashboard</h2><div class="tiles" id="tiles"></div></div><div class="card"><h2>Process Properties</h2><div class="pr" id="props"></div></div></div>
+  <div class="card ctl">
+   <div class="r"><label>Mode:</label><label><input type="radio" name="mode" value="manual" checked> Manual</label><label><input type="radio" name="mode" value="auto"> Automatic</label>
+    <button class="b" id="start">&#9654; START</button><button class="b p" id="pause">&#10074;&#10074; PAUSE</button><button class="b s" id="step">STEP</button>
+    <label for="spd">Speed</label><input type="range" id="spd" min="1" max="10" value="5"></div>
+   <div class="r"><label for="cap">Buffer size (3-10):</label><select id="cap"></select><label for="np">Producers (1-2):</label><select id="np"><option>1</option><option selected>2</option></select><label for="nc">Consumers (1-2):</label><select id="nc"><option>1</option><option selected>2</option></select>
+    <span class="muted sm">Tip: press PRODUCE on a full buffer to watch a producer block.</span></div>
+  </div>
+ </section>
+ <section id="how" class="pg" hidden><div class="card"><h2>How It Works</h2>
+  <p>Producers put items into a fixed-size shared buffer and consumers take them out. A producer must wait when the buffer is full, a consumer must wait when it is empty, and only one process may change the buffer at a time.</p>
+  <table><tr><th>Semaphore</th><th>Start</th><th>Meaning</th></tr><tr><td>EMPTY</td><td>buffer size</td><td>free slots; producers wait on it</td></tr><tr><td>FULL</td><td>0</td><td>filled slots; consumers wait on it</td></tr><tr><td>MUTEX</td><td>1</td><td>lock for mutual exclusion on the buffer</td></tr></table>
+  <h3>Producer</h3><pre>wait(EMPTY)
+wait(MUTEX)
+insert item at IN; IN = (IN + 1) mod N
+signal(MUTEX)
+signal(FULL)</pre><h3>Consumer</h3><pre>wait(FULL)
+wait(MUTEX)
+remove item at OUT; OUT = (OUT + 1) mod N
+signal(MUTEX)
+signal(EMPTY)</pre>
+  <p>Always wait on EMPTY or FULL <em>before</em> MUTEX. Reversing the order can deadlock the system.</p></div></section>
+</main>
+<aside><h2>System Logs</h2><div id="log"></div><button class="hb" id="clr">Clear Logs</button></aside>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+let cap=5,gen=0,buf,inI,outI,item,sem,P,logs=[],STEP=100,timer=null,sel=0,rot=0,fresh=-1,slotKey="";
+const mk=(n,t)=>({n,t,state:"READY",busy:false,done:0,op:"Idle"});
+const ts=()=>{const d=new Date(),z=(x,l=2)=>String(x).padStart(l,"0");return z(d.getHours())+":"+z(d.getMinutes())+":"+z(d.getSeconds())+"."+z(d.getMilliseconds(),3)};
+const add=(m,c)=>{logs.push("<i>["+ts()+"]</i> <span class=\""+(c||"sys")+"\">"+m+"</span>");if(logs.length>200)logs.shift()};
+const mode=()=>document.querySelector("input[name=mode]:checked").value;
+const vis=i=>i<2?i<+$("#np").value:(i-2)<+$("#nc").value;
+function init(){gen++;setAuto(false);cap=+$("#cap").value;buf=Array(cap).fill(0);inI=outI=item=0;fresh=-1;
+ sem={empty:{v:cap,q:[]},full:{v:0,q:[]},mutex:{v:1,q:[]}};
+ P=[mk("P1","Producer"),mk("P2","Producer"),mk("C1","Consumer"),mk("C2","Consumer")];
+ add("Simulation reset: buffer cleared, EMPTY = "+cap+", FULL = 0, MUTEX = 1.");render()}
+function wait(nm,p,next){const s=sem[nm],g=gen,N=nm.toUpperCase(),tg=nm==="mutex"?"mutex":"sem";
+ if(s.v>0){s.v--;add(p.n+": wait("+N+") done -&gt; "+N+" = "+s.v,tg);p.op=nm==="mutex"?"In critical section (holds MUTEX)":"wait(MUTEX)";next()}
+ else{p.state="BLOCKED";p.op="BLOCKED in wait("+N+")";add(p.t+" "+p.n+" blocked because "+(nm==="empty"?"buffer is full":nm==="full"?"buffer is empty":"MUTEX is busy")+".","warn");
+  s.q.push(()=>{if(g!==gen)return;p.state="RUNNING";add(p.n+" unblocked, got "+N+".",p.t==="Producer"?"prod":"cons");p.op=nm==="mutex"?"In critical section (holds MUTEX)":"wait(MUTEX)";next();render()})}}
+function signal(nm,p){const s=sem[nm],N=nm.toUpperCase();p.op="signal("+N+")";
+ if(s.q.length){setTimeout(s.q.shift(),STEP);add(p.n+": signal("+N+") passed to a waiting process",nm==="mutex"?"mutex":"sem")}
+ else{s.v++;add(N+" semaphore updated: signal("+N+") -&gt; "+N+" = "+s.v,nm==="mutex"?"mutex":"sem")}}
+const steps={
+ Producer:[(p,n)=>wait("empty",p,n),(p,n)=>wait("mutex",p,n),
+  (p,n)=>{buf[inI]=++item;fresh=inI;add("Item #"+item+" inserted into buffer slot "+inI+".","prod");p.op="Inserted item #"+item;inI=(inI+1)%cap;n()},
+  (p,n)=>{signal("mutex",p);n()},(p,n)=>{signal("full",p);n()}],
+ Consumer:[(p,n)=>wait("full",p,n),(p,n)=>wait("mutex",p,n),
+  (p,n)=>{const it=buf[outI];buf[outI]=0;add("Item #"+it+" removed from buffer slot "+outI+".","cons");p.op="Removed item #"+it;outI=(outI+1)%cap;n()},
+  (p,n)=>{signal("mutex",p);n()},(p,n)=>{signal("empty",p);n()}]};
+function run(i){const p=P[i];if(p.busy)return;p.busy=true;p.state="RUNNING";p.op="wait("+(p.t==="Producer"?"EMPTY":"FULL")+")";const g=gen,st=steps[p.t];let k=0;
+ add(p.t+" "+p.n+" started "+(p.t==="Producer"?"producing":"consuming")+".",p.t==="Producer"?"prod":"cons");
+ const go=()=>{if(g!==gen)return;if(k>=st.length){p.state="READY";p.busy=false;p.done++;p.op="Idle";render();return}
+  st[k++](p,()=>setTimeout(go,STEP));render()};go()}
+function card(p,i){const pr=p.t==="Producer";return `<div class="card pc ${pr?"P":"C"} ${i===sel?"sel":""}" data-s="${i}"><div class="t"><b>${p.t} ${p.n}</b><span class="badge ${p.state}">${p.state}</span></div>
+ <span class="muted">Items ${pr?"produced":"consumed"}: ${p.done}</span><button class="act" data-i="${i}" ${p.busy||mode()==="auto"?"disabled":""}>${pr?"PRODUCE":"CONSUME"}</button><span class="muted sm" style="${p.op.startsWith("BLOCKED")?"color:#d97a1c":""}">${p.op}</span></div>`}
+function render(){
+ if(!vis(sel))sel=sel<2?0:2;
+ $("#pcol").innerHTML=[0,1].filter(vis).map(i=>card(P[i],i)).join("");$("#ccol").innerHTML=[2,3].filter(vis).map(i=>card(P[i],i)).join("");
+ const key=buf.join()+"|"+inI+"|"+outI;if(key!==slotKey){slotKey=key;$("#slots").innerHTML=buf.map((x,i)=>`<div class="sc"><div class="mk o">${i===outI?"OUT &#9660;":""}</div><div class="slot ${x?"f":""}${x&&i===fresh?" new":""}">${x||""}</div><div class="muted sm">[${i}]</div><div class="mk i">${i===inI?"&#9650; IN":""}</div></div>`).join("");fresh=-1}
+ const n=buf.filter(x=>x).length,s=$("#status");s.className="status "+(n===0||n===cap?"w":"");
+ s.textContent=n===cap?"BUFFER FULL \u2013 producers must wait (EMPTY = 0)":n===0?"BUFFER EMPTY \u2013 consumers must wait (FULL = 0)":n+" of "+cap+" slots occupied";
+ $("#tiles").innerHTML=[["empty","free slots"],["full","occupied slots"],["mutex",sem.mutex.v?"free (unlocked)":"LOCKED (in use)"]].map(([k,d])=>{const v=sem[k].v;
+  return `<div class="tile"><small>${k.toUpperCase()} · ${d}</small><b class="${k==="mutex"?(v?"g":"z"):(v?"":"z")}">${v}</b></div>`}).join("");
+ const p=P[sel];$("#props").innerHTML=`<span>Process ID:</span><span>${p.n} (id ${sel%2})</span><span>Type:</span><span>${p.t}</span><span>State:</span><span style="color:${p.state==="RUNNING"?"#237a46":p.state==="BLOCKED"?"#d97a1c":"inherit"}">${p.state}</span><span>Operation:</span><span>${p.op}</span><span>Completed:</span><span>${p.done}</span>`;
+ const a=mode()==="auto";$("#start").disabled=!a||!!timer;$("#pause").disabled=!a||!timer;$("#step").disabled=!!timer;
+ const L=$("#log");L.innerHTML=logs.join("<br>");L.scrollTop=L.scrollHeight}
+function setAuto(on){clearInterval(timer);timer=null;if(on)timer=setInterval(()=>{const f=[0,2,1,3].filter(i=>vis(i)&&!P[i].busy);if(f.length)run(f[Math.random()*f.length|0])},1800/$("#spd").value);if(P)render()}
+for(let i=3;i<=10;i++)$("#cap").add(new Option(i,i,i===5,i===5));
+$("#cap").onchange=init;$("#reset").onclick=init;$("#clr").onclick=()=>{logs=[];render()};
+$("#np").onchange=$("#nc").onchange=render;
+document.querySelectorAll("input[name=mode]").forEach(r=>r.onchange=()=>{setAuto(false)});
+$("#start").onclick=()=>{add("Automatic simulation started (each process runs in its own thread).");setAuto(true)};
+$("#pause").onclick=()=>{add("Automatic simulation paused.");setAuto(false)};
+$("#step").onclick=()=>{const q=[0,2,1,3].filter(vis);for(let k=0;k<q.length;k++){const i=q[rot++%q.length];if(!P[i].busy){add("STEP: running one operation of "+P[i].t+" "+P[i].n+".");sel=i;run(i);return}}};
+$("#spd").oninput=()=>{STEP=Math.round(500/$("#spd").value);if(timer)setAuto(true)};
+document.querySelector("main").onclick=e=>{const b=e.target.closest("button.act");if(b){sel=+b.dataset.i;run(sel);return}const c=e.target.closest("[data-s]");if(c){sel=+c.dataset.s;render()}};
+document.querySelectorAll("header .hb[data-t]").forEach(t=>t.onclick=()=>{document.querySelectorAll("header .hb[data-t]").forEach(x=>x.setAttribute("aria-pressed",x===t));
+ ["sim","how"].forEach(id=>$("#"+id).hidden=id!==t.dataset.t)});
+STEP=Math.round(500/$("#spd").value);init();
+</script>
+</body>
+</html>

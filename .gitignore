@@ -1,0 +1,7 @@
+.venv/
+build/
+dist/
+Executable/
+__pycache__/
+*.spec
+backend/pc_new.dll
